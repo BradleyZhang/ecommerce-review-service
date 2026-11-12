@@ -69,6 +69,8 @@ func (r *ReviewRepo) AuditReview(ctx context.Context, param *biz.AuditParam) err
 			"op_user":    param.OpUser,
 			"op_reason":  param.OpReason,
 			"op_remarks": param.OpRemarks,
+			"version":    gorm.Expr("version + 1"),
+			"update_at":  time.Now(),
 		})
 	return err
 }
@@ -137,10 +139,13 @@ func (r *ReviewRepo) SaveReply(ctx context.Context, reply *model.ReviewReplyInfo
 			common.ErrorLogf("[data] SaveReply create reply fail,err:%v", err)
 			return err
 		}
-		// 更新review的hasReply
 		if _, err := tx.ReviewInfo.WithContext(ctx).
 			Where(tx.ReviewInfo.ReviewID.Eq(reply.ReviewID)).
-			Update(tx.ReviewInfo.HasReply, 1); err != nil {
+			Updates(map[string]any{
+				"has_reply": 1,
+				"version":   gorm.Expr("version + 1"),
+				"update_at": time.Now(),
+			}); err != nil {
 			common.ErrorLogf("[data] SaveReply update review fail,err:%v", err)
 			return err
 		}
@@ -154,6 +159,10 @@ func (r *ReviewRepo) SaveReply(ctx context.Context, reply *model.ReviewReplyInfo
 
 // SaveReview implements [biz.ReviewRepo].
 func (r *ReviewRepo) SaveReview(ctx context.Context, review *model.ReviewInfo) (*model.ReviewInfo, error) {
+	// 新建时把乐观锁版本初始化为 1，避免出现"版本为 0、永远不递增"的行
+	if review.ID == 0 && review.Version == 0 {
+		review.Version = 1
+	}
 	err := r.data.query.ReviewInfo.WithContext(ctx).Save(review)
 	if err != nil {
 		return nil, gerr.DBFailedErr(err.Error())
@@ -197,7 +206,7 @@ func (r *ReviewRepo) setCache(ctx context.Context, key string, data []byte) erro
 func (r *ReviewRepo) esGetReviewByField(ctx context.Context, offset, limit int, field, value string) ([]byte, error) {
 	common.DebugLogf("[data esGetReviewByField] field:%v value: %v offset:%v limit:%v", field, value, offset, limit)
 	resp, err := r.data.es.Search().
-		Index(common.ESIndex).
+		Index(common.ESReviewIdx).
 		From(offset).
 		Size(limit).
 		Query(
