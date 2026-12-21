@@ -28,6 +28,8 @@ type ReviewRepo struct {
 	logger *log.Logger
 }
 
+//TODO version 乐观锁逻辑实现
+
 func NewReviewRepo(data *Data, logger *log.Logger) biz.ReviewRepo {
 	return &ReviewRepo{
 		data:   data,
@@ -63,7 +65,7 @@ func (r *ReviewRepo) AuditAppeal(ctx context.Context, param *biz.AuditAppealPara
 // AuditReview implements [biz.ReviewRepo].
 func (r *ReviewRepo) AuditReview(ctx context.Context, param *biz.AuditParam) error {
 	review := r.data.query.ReviewInfo
-	_, err := review.WithContext(ctx).Where(review.ReviewID.Eq(param.ReviewID)).Updates(
+	info, err := review.WithContext(ctx).Where(review.ReviewID.Eq(param.ReviewID)).Updates(
 		map[string]any{
 			"status":     param.Status,
 			"op_user":    param.OpUser,
@@ -72,6 +74,9 @@ func (r *ReviewRepo) AuditReview(ctx context.Context, param *biz.AuditParam) err
 			"version":    gorm.Expr("version + 1"),
 			"update_at":  time.Now(),
 		})
+	if info.RowsAffected == 0 {
+		// TODO 乐观锁冲突
+	}
 	return err
 }
 
@@ -203,6 +208,8 @@ func (r *ReviewRepo) getBytesFromCache(ctx context.Context, key string) ([]byte,
 func (r *ReviewRepo) setCache(ctx context.Context, key string, data []byte) error {
 	return r.data.rdb.Set(ctx, key, data, time.Second*10).Err()
 }
+
+// TODO 添加 是否显示审核未通过review
 func (r *ReviewRepo) esGetReviewByField(ctx context.Context, offset, limit int, field, value string) ([]byte, error) {
 	common.DebugLogf("[data esGetReviewByField] field:%v value: %v offset:%v limit:%v", field, value, offset, limit)
 	resp, err := r.data.es.Search().
@@ -247,22 +254,22 @@ type esReviewInfo struct {
 	*model.ReviewInfo
 	CreateAt     esTime `json:"create_at"`
 	UpdateAt     esTime `json:"update_at"`
-	ID           int64  `json:"id,string"`
-	Version      int32  `json:"version,string"`
-	ReviewID     int64  `json:"review_id,string"`
-	ServiceScore int32  `json:"service_score,string"`
-	ExpressScore int32  `json:"express_score,string"`
-	HasMedia     int32  `json:"has_media,string"`
-	OrderID      int64  `json:"order_id,string"`
-	SkuID        int64  `json:"sku_id,string"`
-	SpuID        int64  `json:"spu_id,string"`
-	StoreID      int64  `json:"store_id,string"`
-	UserID       int64  `json:"user_id,string"`
-	Anonymous    int32  `json:"anonymous,string"`
-	Status       int32  `json:"status,string"`
-	Score        int32  `json:"score,string"`
-	IsDefault    int32  `json:"is_default,string"`
-	HasReply     int32  `json:"has_reply,string"`
+	ID           int64  `json:"id"`
+	Version      int32  `json:"version"`
+	ReviewID     int64  `json:"review_id"`
+	ServiceScore int32  `json:"service_score"`
+	ExpressScore int32  `json:"express_score"`
+	HasMedia     int32  `json:"has_media"`
+	OrderID      int64  `json:"order_id"`
+	SkuID        int64  `json:"sku_id"`
+	SpuID        int64  `json:"spu_id"`
+	StoreID      int64  `json:"store_id"`
+	UserID       int64  `json:"user_id"`
+	Anonymous    int32  `json:"anonymous"`
+	Status       int32  `json:"status"`
+	Score        int32  `json:"score"`
+	IsDefault    int32  `json:"is_default"`
+	HasReply     int32  `json:"has_reply"`
 }
 
 func (r *esReviewInfo) ToReviewInfo() *model.ReviewInfo {
