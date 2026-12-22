@@ -314,11 +314,39 @@ func (r *ReviewRepo) BenchmarkQuery(ctx context.Context, sql string, dsl string,
 			return "", err
 		}
 		defer rows.Close()
-		data, err := json.Marshal(rows)
+		columns, err := rows.Columns()
 		if err != nil {
 			return "", err
 		}
-		return string(data), nil
+		var sb strings.Builder
+		// 表头
+		sb.WriteString(strings.Join(columns, "\t"))
+		sb.WriteString("\n")
+		values := make([]interface{}, len(columns))
+		scanArgs := make([]interface{}, len(columns))
+		for i := range values {
+			scanArgs[i] = &values[i]
+		}
+		for rows.Next() {
+			if err := rows.Scan(scanArgs...); err != nil {
+				return "", err
+			}
+			for i, v := range values {
+				if i > 0 {
+					sb.WriteString("\t")
+				}
+				if v == nil {
+					sb.WriteString("NULL")
+				} else {
+					sb.WriteString(fmt.Sprint(v))
+				}
+			}
+			sb.WriteString("\n")
+		}
+		if err := rows.Err(); err != nil {
+			return "", err
+		}
+		return sb.String(), nil
 
 	}
 	data, err := r.esGetReviewByDsl(ctx, dsl)
