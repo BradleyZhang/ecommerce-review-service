@@ -23,6 +23,8 @@ type ReviewRepo interface {
 
 	AuditAppeal(ctx context.Context, param *AuditAppealParam) error
 	AuditReview(ctx context.Context, param *AuditParam) error
+
+	BenchmarkQuery(ctx context.Context, sql, dsl string, isSql bool) (resp string, err error)
 }
 type ReviewUsecase struct {
 	repo ReviewRepo
@@ -97,4 +99,16 @@ func (r *ReviewUsecase) CreateReply(ctx context.Context, param *ReplyParam) (*mo
 		VideoInfo: param.VideoInfo,
 	}
 	return r.repo.SaveReply(ctx, reply)
+}
+func (r *ReviewUsecase) BenchmarkQuery(ctx context.Context, sql string, dsl string, isSql bool) (resp string, err error) {
+	if isSql {
+		if sql == "" {
+			return "", fmt.Errorf("需要 SQL")
+		}
+	} else {
+		if dsl == "" {
+			return "", fmt.Errorf("需要 DSL")
+		}
+	}
+	return r.repo.BenchmarkQuery(ctx, sql, dsl, isSql)
 }

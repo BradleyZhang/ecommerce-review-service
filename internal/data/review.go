@@ -28,6 +28,8 @@ type ReviewRepo struct {
 	logger *log.Logger
 }
 
+var _ biz.ReviewRepo = (*ReviewRepo)(nil)
+
 //TODO version 乐观锁逻辑实现
 
 func NewReviewRepo(data *Data, logger *log.Logger) biz.ReviewRepo {
@@ -233,6 +235,13 @@ func (r *ReviewRepo) esGetReviewByField(ctx context.Context, offset, limit int, 
 	}
 	return json.Marshal(resp.Hits)
 }
+func (r *ReviewRepo) esGetReviewByDsl(ctx context.Context, dsl string) ([]byte, error) {
+	resp, err := r.data.es.Search().Index(common.ESReviewIdx).Raw(strings.NewReader(dsl)).Do(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(resp)
+}
 
 type esTime time.Time
 
@@ -295,4 +304,16 @@ func (r *esReviewInfo) ToReviewInfo() *model.ReviewInfo {
 	info.HasReply = r.HasReply
 
 	return info
+}
+
+// BenchmarkQuery implements [biz.ReviewRepo].
+func (r *ReviewRepo) BenchmarkQuery(ctx context.Context, sql string, dsl string, isSql bool) (resp string, err error) {
+	if isSql {
+		return "unimpl", nil
+	}
+	data, err := r.esGetReviewByDsl(ctx, dsl)
+	if err != nil {
+		return "", err
+	}
+	return string(data), nil
 }

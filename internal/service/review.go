@@ -108,3 +108,10 @@ func (r *ReviewService) ListReviewByUserID(ctx context.Context, req *pb.ListRevi
 // func (r *ReviewService) ListReviewByStoreID(context.Context, *pb.ListReviewByStoreIDRequest) (*pb.ListReviewByStoreIDResponse, error) {
 // 	panic("unimpl")
 // }
+
+func (r *ReviewService) BenchmarkQuery(ctx context.Context, req *pb.BenchmarkQueryRequest) (*pb.BenchmarkQueryResponse, error) {
+	resp, err := r.uc.BenchmarkQuery(ctx, req.Sql, req.Dsl, req.IsSql)
+	return &pb.BenchmarkQueryResponse{
+		Data: resp,
+	}, err
+}
