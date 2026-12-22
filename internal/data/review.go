@@ -309,7 +309,17 @@ func (r *esReviewInfo) ToReviewInfo() *model.ReviewInfo {
 // BenchmarkQuery implements [biz.ReviewRepo].
 func (r *ReviewRepo) BenchmarkQuery(ctx context.Context, sql string, dsl string, isSql bool) (resp string, err error) {
 	if isSql {
-		return "unimpl", nil
+		rows, err := r.data.query.UnderlyingDB().WithContext(ctx).Raw(sql).Rows()
+		if err != nil {
+			return "", err
+		}
+		defer rows.Close()
+		data, err := json.Marshal(rows)
+		if err != nil {
+			return "", err
+		}
+		return string(data), nil
+
 	}
 	data, err := r.esGetReviewByDsl(ctx, dsl)
 	if err != nil {
