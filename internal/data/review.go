@@ -335,11 +335,13 @@ func (r *ReviewRepo) BenchmarkQuery(ctx context.Context, sql string, dsl string,
 				if i > 0 {
 					sb.WriteString("\t")
 				}
-				if v == nil {
+				switch val := v.(type) {
+				case nil:
 					sb.WriteString("NULL")
-				} else {
+				case []byte:
+					sb.Write(val)
+				default:
 					sb.WriteString(fmt.Sprint(v))
-				}
 			}
 			sb.WriteString("\n")
 		}
