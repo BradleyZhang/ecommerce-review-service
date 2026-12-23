@@ -342,6 +342,7 @@ func (r *ReviewRepo) BenchmarkQuery(ctx context.Context, sql string, dsl string,
 					sb.Write(val)
 				default:
 					sb.WriteString(fmt.Sprint(v))
+				}
 			}
 			sb.WriteString("\n")
 		}
